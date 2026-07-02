@@ -100,6 +100,7 @@ function currentRoute() {
 
 function renderRoute() {
   const route = currentRoute();
+  document.querySelector(".workspace")?.classList.toggle("positions-route", route === "positions");
   document.querySelectorAll("[data-view]").forEach((view) => {
     view.hidden = view.dataset.view !== route;
   });

@@ -44,6 +44,14 @@ button {
   min-height: 100vh;
 }
 
+.workspace.positions-route {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.workspace.positions-route .sidebar {
+  display: none;
+}
+
 .sidebar {
   border-right: 1px solid var(--line);
   background: #eef3ef;

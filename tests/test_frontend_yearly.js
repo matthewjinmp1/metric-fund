@@ -2,7 +2,9 @@ const assert = require("assert");
 const fs = require("fs");
 const vm = require("vm");
 
-const source = fs.readFileSync("public/script.js", "utf8").split("\ninit().catch")[0];
+const fullScript = fs.readFileSync("public/script.js", "utf8");
+const styles = fs.readFileSync("public/styles.css", "utf8");
+const source = fullScript.split("\ninit().catch")[0];
 const sandbox = {
   console,
   window: { devicePixelRatio: 1, location: { reload() {} } },
@@ -13,6 +15,9 @@ const sandbox = {
 };
 vm.createContext(sandbox);
 vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.positionSummaryItems = positionSummaryItems; this.sortedPositionItems = sortedPositionItems; this.continuousPositionStreaks = continuousPositionStreaks; this.state = state;`, sandbox);
+
+assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "positions")'));
+assert.ok(styles.includes(".workspace.positions-route .sidebar"));
 
 const result = {
   startValue: 100,

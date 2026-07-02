@@ -158,12 +158,14 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual([point["period"] for point in result["series"]], ["2020-03", "2020-04", "2020-05", "2020-06", "2020-07", "2020-08", "2020-09"])
         self.assertEqual(result["series"][0]["available"], 2)
         self.assertEqual(result["series"][0]["sample"][0]["ticker"], "AAA")
-        self.assertAlmostEqual(result["series"][0]["return"], 1.3 ** (1 / 3) - 1)
+        self.assertAlmostEqual(result["series"][0]["return"], 0)
+        self.assertAlmostEqual(result["series"][1]["return"], 0)
+        self.assertAlmostEqual(result["series"][2]["return"], 0)
         self.assertEqual(result["series"][3]["completed"], 1)
         self.assertEqual(result["series"][3]["completedSample"][0]["ticker"], "AAA")
         self.assertEqual(result["series"][3]["completedSample"][0]["startPeriod"], "2020-03")
         self.assertEqual(result["series"][3]["completedSample"][0]["endPeriod"], "2020-06")
-        self.assertAlmostEqual(result["series"][3]["return"], 1.1 ** (1 / 3) - 1)
+        self.assertAlmostEqual(result["series"][3]["return"], 0.3)
         self.assertEqual(result["series"][6]["completedSample"][0]["ticker"], "BBB")
         self.assertAlmostEqual(result["finalValue"], 143.0)
 
@@ -234,7 +236,11 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual({row["ticker"] for row in result["series"][2]["sample"]}, {"MAR", "APR"})
         self.assertEqual(result["series"][3]["completedSample"][0]["ticker"], "MAR")
         self.assertEqual(result["series"][4]["completedSample"][0]["ticker"], "APR")
-        self.assertAlmostEqual(result["finalValue"], 113.55081270020041)
+        self.assertAlmostEqual(result["series"][1]["return"], 0)
+        self.assertAlmostEqual(result["series"][2]["return"], 0)
+        self.assertAlmostEqual(result["series"][3]["return"], 0.05)
+        self.assertAlmostEqual(result["series"][4]["return"], 0.1)
+        self.assertAlmostEqual(result["finalValue"], 115.5)
 
     def test_backtest_series_shows_active_holdings_snapshot(self):
         temp, db_path = write_test_db(
