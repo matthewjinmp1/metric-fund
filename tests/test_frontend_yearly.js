@@ -92,6 +92,7 @@ assert.strictEqual(positions[0].firstHeld, "2023-12");
 assert.strictEqual(positions[0].lastHeld, "2024-06");
 assert.strictEqual(positions[0].latestMarketCap, 4);
 assert.ok(Math.abs(positions[0].compoundedReturn - 0.155) < 0.000001);
+assert.ok(Math.abs(positions[0].cagr - 0.334025) < 0.000001);
 assert.strictEqual(positions[1].ticker, "MSFT");
 assert.strictEqual(positions[1].intervalCount, 2);
 assert.strictEqual(positions[1].totalMonths, 2);
@@ -114,7 +115,7 @@ assert.strictEqual(heldAsc[1].ticker, "AAPL");
 
 const copied = sandbox.positionHistoryClipboardText(tickerAsc);
 const copiedLines = copied.split("\n");
-assert.strictEqual(copiedLines[0], "Rank\tTicker\tCompany\tHeld Months\tHeld\tIntervals\tFirst Held\tLast Held\tAverage Return\tCompounded Return\tLatest Market Cap\tLatest Revenue");
+assert.strictEqual(copiedLines[0], "Rank\tTicker\tCompany\tHeld Months\tHeld\tIntervals\tFirst Held\tLast Held\tCAGR\tCompounded Return\tLatest Market Cap\tLatest Revenue");
 assert.ok(copiedLines[1].startsWith("1\tAAPL\tApple\t6\t6 mo\t2\t2023-12\t2024-06"));
 assert.ok(copiedLines[2].startsWith("2\tMSFT\tMicrosoft\t2\t2 mo\t2\t2024-01\t2024-03"));
 

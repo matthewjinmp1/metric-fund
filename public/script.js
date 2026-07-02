@@ -565,7 +565,7 @@ function positionSummaryItems(result) {
     .map((item) => ({
       ...item,
       totalYears: item.totalMonths / 12,
-      averageReturn: item.intervalCount ? item.returnSum / item.intervalCount : 0,
+      cagr: compoundedAnnualGrowthRate(item.totalReturnFactor, item.totalMonths),
       compoundedReturn: item.totalReturnFactor - 1,
       latestMarketCap: item.latestInterval?.marketCap,
       latestRevenue: item.latestInterval?.revenue,
@@ -596,7 +596,7 @@ function renderPositionHistory() {
             ${sortablePositionHeader("intervalCount", "Intervals")}
             ${sortablePositionHeader("firstHeld", "First Held")}
             ${sortablePositionHeader("lastHeld", "Last Held")}
-            ${sortablePositionHeader("averageReturn", "Avg Return")}
+            ${sortablePositionHeader("cagr", "CAGR")}
             ${sortablePositionHeader("compoundedReturn", "Compounded Return")}
             ${sortablePositionHeader("latestMarketCap", "Latest Market Cap")}
             ${sortablePositionHeader("latestRevenue", "Latest Revenue")}
@@ -643,7 +643,7 @@ function positionHistoryClipboardText(rows) {
     "Intervals",
     "First Held",
     "Last Held",
-    "Average Return",
+    "CAGR",
     "Compounded Return",
     "Latest Market Cap",
     "Latest Revenue",
@@ -657,12 +657,20 @@ function positionHistoryClipboardText(rows) {
     row.intervalCount ?? "",
     row.firstHeld || "",
     row.lastHeld || "",
-    finiteClipboardNumber(row.averageReturn),
+    finiteClipboardNumber(row.cagr),
     finiteClipboardNumber(row.compoundedReturn),
     finiteClipboardNumber(row.latestMarketCap),
     finiteClipboardNumber(row.latestRevenue),
   ]);
   return [headers, ...body].map((cells) => cells.map(tsvCell).join("\t")).join("\n");
+}
+
+function compoundedAnnualGrowthRate(totalReturnFactor, totalMonths) {
+  const factor = Number(totalReturnFactor);
+  const months = Number(totalMonths);
+  if (!Number.isFinite(factor) || !Number.isFinite(months) || months <= 0) return 0;
+  if (factor <= 0) return -1;
+  return Math.pow(factor, 12 / months) - 1;
 }
 
 function finiteClipboardNumber(value) {
@@ -685,7 +693,7 @@ function positionHistoryRowHtml(row, index) {
       <td>${formatCount(row.intervalCount)}</td>
       <td>${escapeHtml(row.firstHeld)}</td>
       <td>${escapeHtml(row.lastHeld)}</td>
-      <td>${formatPct(row.averageReturn)}</td>
+      <td>${formatPct(row.cagr)}</td>
       <td>${formatPct(row.compoundedReturn)}</td>
       <td>${formatNumber(row.latestMarketCap)}</td>
       <td>${formatNumber(row.latestRevenue)}</td>
