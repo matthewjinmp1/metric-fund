@@ -369,80 +369,12 @@ def passes_conditions(values, conditions):
     return True
 
 
-def build_backtest(payload):
-    started_at = time.perf_counter()
-    user_metrics = payload.get("metrics") or DEFAULT_METRICS
-    conditions = payload.get("conditions") or [{"metric": "ROA", "operator": ">", "value": 0.1}]
-    min_revenue = float(payload.get("minRevenue") or 0)
-    metrics = compile_metrics(user_metrics)
-    base_keys = set()
-    for metric in metrics:
-        base_keys.update(metric["compiled"].names)
-    base_keys.update(["period_end_price", "dividends", "market_cap", "revenue"])
-
-    rows = load_rows()
+def simulate_portfolio(intervals, available_start_counts, available_end_counts, snapshot_periods, include_samples=True):
     by_start_period = {}
     by_exit_period = {}
-    available_start_counts = {}
-    available_end_counts = {}
-    intervals = []
-    snapshot_periods = set()
-    excluded = {
-        "price": 0,
-        "revenue": 0,
-        "metricCondition": 0,
-    }
-    for row in rows:
-        data = row["data"]
-        prices = data.get("period_end_price")
-        if not isinstance(prices, list) or len(prices) < 2:
-            continue
-        dividends = data.get("dividends") if isinstance(data.get("dividends"), list) else []
-        for index, period in enumerate(row["periods"][:-1]):
-            next_period = row["periods"][index + 1] if index + 1 < len(row["periods"]) else None
-            price = number_or_nan(get_value(data, "period_end_price", index))
-            next_price = number_or_nan(get_value(data, "period_end_price", index + 1))
-            dividend = number_or_nan(dividends[index + 1] if index + 1 < len(dividends) else 0)
-            if not (is_number(price) and is_number(next_price)) or price <= 0 or next_price <= 0:
-                excluded["price"] += 1
-                continue
-            available_start_counts[period] = available_start_counts.get(period, 0) + 1
-            available_end_counts[next_period] = available_end_counts.get(next_period, 0) + 1
-            snapshot_periods.add(period)
-            snapshot_periods.add(next_period)
-            revenue = number_or_nan(get_value(data, "revenue", index))
-            if min_revenue and (not is_number(revenue) or revenue < min_revenue):
-                excluded["revenue"] += 1
-                continue
-            market_cap = number_or_nan(get_value(data, "market_cap", index))
-            values = period_values(data, index, base_keys)
-            metric_values = {}
-            for metric in metrics:
-                metric_values[metric["name"]] = metric["compiled"].evaluate(values)
-            if not passes_conditions(metric_values, conditions):
-                excluded["metricCondition"] += 1
-                continue
-            total_return = ((next_price + (dividend if is_number(dividend) else 0)) / price) - 1
-            months_held = period_months(period, next_period)
-            if not is_number(total_return) or months_held <= 0:
-                continue
-            interval = {
-                "ticker": row["ticker"],
-                "companyName": row["company_name"],
-                "exchange": row["exchange"],
-                "startPeriod": period,
-                "endPeriod": next_period,
-                "return": total_return,
-                "monthsHeld": months_held,
-                "metrics": metric_values,
-                "price": price,
-                "nextPrice": next_price,
-                "marketCap": market_cap if is_number(market_cap) else None,
-                "revenue": revenue if is_number(revenue) else None,
-            }
-            intervals.append(interval)
-            by_start_period.setdefault(period, []).append(interval)
-            by_exit_period.setdefault(next_period, []).append(interval)
+    for interval in intervals:
+        by_start_period.setdefault(interval["startPeriod"], []).append(interval)
+        by_exit_period.setdefault(interval["endPeriod"], []).append(interval)
 
     portfolio_value = START_VALUE
     cash_value = START_VALUE
@@ -480,26 +412,129 @@ def build_backtest(payload):
         portfolio_value = total_value
         period_return = (portfolio_value / previous_value - 1) if previous_value else 0
         previous_value = portfolio_value
-        active_holdings = [
-            {
-                **active_by_ticker[ticker],
-                "positionValue": position_values.get(ticker, 0),
+        point = {
+            "period": period,
+            "value": portfolio_value,
+            "return": period_return,
+            "holdings": len(active_tickers),
+            "available": active_available_count,
+            "completed": len(completed),
+        }
+        if include_samples:
+            point["sample"] = [
+                {
+                    **active_by_ticker[ticker],
+                    "positionValue": position_values.get(ticker, 0),
+                }
+                for ticker in active_tickers
+            ]
+            point["completedSample"] = completed[:20]
+        series.append(point)
+
+    return {
+        "startValue": START_VALUE,
+        "finalValue": portfolio_value if series else START_VALUE,
+        "totalReturn": (portfolio_value / START_VALUE - 1) if series else 0,
+        "periods": len(series),
+        "series": series,
+    }
+
+
+def build_backtest(payload):
+    started_at = time.perf_counter()
+    user_metrics = payload.get("metrics") or DEFAULT_METRICS
+    conditions = payload.get("conditions")
+    if conditions is None:
+        conditions = [{"metric": "ROA", "operator": ">", "value": 0.1}]
+    min_revenue = float(payload.get("minRevenue") or 0)
+    min_market_cap = float(payload.get("minMarketCap") or 0)
+    metrics = compile_metrics(user_metrics)
+    base_keys = set()
+    for metric in metrics:
+        base_keys.update(metric["compiled"].names)
+    base_keys.update(["period_end_price", "dividends", "market_cap", "revenue"])
+
+    rows = load_rows()
+    available_start_counts = {}
+    available_end_counts = {}
+    strategy_intervals = []
+    benchmark_intervals = []
+    snapshot_periods = set()
+    excluded = {
+        "price": 0,
+        "revenue": 0,
+        "marketCap": 0,
+        "metricCondition": 0,
+    }
+    for row in rows:
+        data = row["data"]
+        prices = data.get("period_end_price")
+        if not isinstance(prices, list) or len(prices) < 2:
+            continue
+        dividends = data.get("dividends") if isinstance(data.get("dividends"), list) else []
+        for index, period in enumerate(row["periods"][:-1]):
+            next_period = row["periods"][index + 1] if index + 1 < len(row["periods"]) else None
+            price = number_or_nan(get_value(data, "period_end_price", index))
+            next_price = number_or_nan(get_value(data, "period_end_price", index + 1))
+            dividend = number_or_nan(dividends[index + 1] if index + 1 < len(dividends) else 0)
+            if not (is_number(price) and is_number(next_price)) or price <= 0 or next_price <= 0:
+                excluded["price"] += 1
+                continue
+            revenue = number_or_nan(get_value(data, "revenue", index))
+            if min_revenue and (not is_number(revenue) or revenue < min_revenue):
+                excluded["revenue"] += 1
+                continue
+            market_cap = number_or_nan(get_value(data, "market_cap", index))
+            if min_market_cap and (not is_number(market_cap) or market_cap < min_market_cap):
+                excluded["marketCap"] += 1
+                continue
+            total_return = ((next_price + (dividend if is_number(dividend) else 0)) / price) - 1
+            months_held = period_months(period, next_period)
+            if not is_number(total_return) or months_held <= 0:
+                continue
+
+            available_start_counts[period] = available_start_counts.get(period, 0) + 1
+            available_end_counts[next_period] = available_end_counts.get(next_period, 0) + 1
+            snapshot_periods.add(period)
+            snapshot_periods.add(next_period)
+            values = period_values(data, index, base_keys)
+            metric_values = {}
+            for metric in metrics:
+                metric_values[metric["name"]] = metric["compiled"].evaluate(values)
+            interval = {
+                "ticker": row["ticker"],
+                "companyName": row["company_name"],
+                "exchange": row["exchange"],
+                "startPeriod": period,
+                "endPeriod": next_period,
+                "return": total_return,
+                "monthsHeld": months_held,
+                "metrics": metric_values,
+                "price": price,
+                "nextPrice": next_price,
+                "marketCap": market_cap if is_number(market_cap) else None,
+                "revenue": revenue if is_number(revenue) else None,
             }
-            for ticker in active_tickers
-        ]
-        available_count = active_available_count
-        series.append(
-            {
-                "period": period,
-                "value": portfolio_value,
-                "return": period_return,
-                "holdings": len(active_holdings),
-                "available": available_count,
-                "completed": len(completed),
-                "sample": active_holdings,
-                "completedSample": completed[:20],
-            }
-        )
+            benchmark_intervals.append(interval)
+            if passes_conditions(metric_values, conditions):
+                strategy_intervals.append(interval)
+            else:
+                excluded["metricCondition"] += 1
+
+    strategy = simulate_portfolio(
+        strategy_intervals,
+        available_start_counts,
+        available_end_counts,
+        snapshot_periods,
+        include_samples=True,
+    )
+    benchmark = simulate_portfolio(
+        benchmark_intervals,
+        available_start_counts,
+        available_end_counts,
+        snapshot_periods,
+        include_samples=False,
+    )
 
     return {
         "dbPath": str(DB_PATH),
@@ -507,17 +542,27 @@ def build_backtest(payload):
         "conditions": conditions,
         "filters": {
             "minRevenue": min_revenue,
+            "minMarketCap": min_market_cap,
         },
         "startValue": START_VALUE,
-        "finalValue": portfolio_value if series else START_VALUE,
-        "totalReturn": (portfolio_value / START_VALUE - 1) if series else 0,
-        "periods": len(series),
+        "finalValue": strategy["finalValue"],
+        "totalReturn": strategy["totalReturn"],
+        "periods": strategy["periods"],
         "elapsedSeconds": time.perf_counter() - started_at,
-        "series": series,
+        "series": strategy["series"],
+        "benchmark": {
+            "name": "Benchmark",
+            "description": "All stocks passing the base revenue and market-cap filters, with no metric conditions.",
+            "finalValue": benchmark["finalValue"],
+            "totalReturn": benchmark["totalReturn"],
+            "periods": benchmark["periods"],
+            "series": benchmark["series"],
+        },
         "excluded": excluded,
         "notes": [
             "Event-driven equal-weight portfolio.",
             "A stock enters when a qualifying financial datapoint appears; its position value updates only when that stock reaches its next datapoint.",
+            "The benchmark uses the same base revenue and market-cap filters but ignores metric conditions.",
             "When datapoints add or remove active holdings, the portfolio rebalances equally across the active qualifying positions; between datapoints, position values are carried forward.",
             "No delisting, liquidity, slippage, survivorship, or filing-lag adjustments yet.",
         ],

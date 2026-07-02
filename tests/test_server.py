@@ -208,6 +208,9 @@ class BacktestTests(unittest.TestCase):
         self.assertAlmostEqual(result["series"][3]["return"], 0.3)
         self.assertEqual(result["series"][6]["completedSample"][0]["ticker"], "BBB")
         self.assertAlmostEqual(result["finalValue"], 143.0)
+        self.assertIn("benchmark", result)
+        self.assertAlmostEqual(result["benchmark"]["finalValue"], 152.625)
+        self.assertEqual(result["benchmark"]["series"][0]["holdings"], 2)
 
     def test_default_roa_uses_quickfs_ratio_instead_of_quarterly_income_over_assets(self):
         temp, db_path = write_test_db(
@@ -238,6 +241,46 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["series"][0]["holdings"], 1)
         self.assertEqual(result["series"][0]["sample"][0]["ticker"], "RATIO")
         self.assertAlmostEqual(result["finalValue"], 110)
+
+    def test_backtest_benchmark_and_strategy_share_market_cap_filter(self):
+        temp, db_path = write_test_db(
+            [
+                {
+                    "ticker": "LARGE",
+                    "data": {
+                        "period_end_date": ["2020-03", "2020-06"],
+                        "net_income": [20, 20],
+                        "total_assets": [100, 100],
+                        "period_end_price": [10, 11],
+                        "market_cap": [2_000_000_000, 2_100_000_000],
+                    },
+                },
+                {
+                    "ticker": "SMALL",
+                    "data": {
+                        "period_end_date": ["2020-03", "2020-06"],
+                        "net_income": [20, 20],
+                        "total_assets": [100, 100],
+                        "period_end_price": [10, 30],
+                        "market_cap": [500_000_000, 600_000_000],
+                    },
+                },
+            ]
+        )
+        payload = {
+            "metrics": [{"name": "ROA", "formula": "net_income / total_assets"}],
+            "conditions": [{"metric": "ROA", "operator": ">", "value": 0.1}],
+            "minMarketCap": 1_000_000_000,
+        }
+
+        with temp, patch.object(server, "DB_PATH", db_path):
+            result = server.build_backtest(payload)
+
+        self.assertEqual(result["filters"]["minMarketCap"], 1_000_000_000)
+        self.assertEqual(result["series"][0]["available"], 1)
+        self.assertEqual(result["series"][0]["sample"][0]["ticker"], "LARGE")
+        self.assertEqual(result["benchmark"]["series"][0]["holdings"], 1)
+        self.assertAlmostEqual(result["benchmark"]["finalValue"], 110)
 
     def test_backtest_rolls_staggered_company_dates_independently(self):
         temp, db_path = write_test_db(

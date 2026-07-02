@@ -358,6 +358,7 @@ async function runBacktest() {
         metrics: state.customMetrics,
         conditions: state.conditions,
         minRevenue: Number($("min-revenue").value || 0),
+        minMarketCap: Number($("min-market-cap").value || 0),
       }),
     });
     const data = await res.json();
@@ -380,6 +381,7 @@ function currentBacktestConfig() {
     metrics: state.customMetrics,
     conditions: state.conditions,
     minRevenue: Number($("min-revenue").value || 0),
+    minMarketCap: Number($("min-market-cap").value || 0),
   };
 }
 
@@ -425,6 +427,7 @@ async function loadSavedBacktest(id) {
   state.customMetrics = record.config?.metrics || state.customMetrics;
   state.conditions = record.config?.conditions || state.conditions;
   $("min-revenue").value = record.config?.minRevenue ?? $("min-revenue").value;
+  $("min-market-cap").value = record.config?.minMarketCap ?? $("min-market-cap").value;
   state.result = record.result;
   saveState();
   renderCustomMetrics();
@@ -464,13 +467,16 @@ function formatSavedDate(value) {
 function renderResult() {
   const result = state.result;
   $("summary").textContent = result.notes.join(" ");
+  const benchmark = result.benchmark || {};
   $("stats").innerHTML = `
-    <div class="stat"><strong>${formatNumber(result.finalValue)}</strong><span>final value</span></div>
-    <div class="stat"><strong>${formatPct(result.totalReturn)}</strong><span>total return</span></div>
+    <div class="stat"><strong>${formatNumber(result.finalValue)}</strong><span>metric fund final</span></div>
+    <div class="stat"><strong>${formatPct(result.totalReturn)}</strong><span>metric fund return</span></div>
+    <div class="stat"><strong>${formatNumber(benchmark.finalValue)}</strong><span>benchmark final</span></div>
+    <div class="stat"><strong>${formatPct(benchmark.totalReturn)}</strong><span>benchmark return</span></div>
     <div class="stat"><strong>${result.periods}</strong><span>periods</span></div>
     <div class="stat"><strong>${formatDuration(result.elapsedSeconds)}</strong><span>backtest time</span></div>
   `;
-  drawChart(result.series);
+  drawChart(result.series, benchmark.series || []);
   const yearlyItems = yearlyPeriodItems(result);
   state.yearlyItems = yearlyItems;
   state.positionItems = positionSummaryItems(result);
@@ -904,7 +910,7 @@ function clearPeriodDetails() {
   });
 }
 
-function drawChart(series) {
+function drawChart(series, benchmarkSeries = []) {
   const canvas = $("chart");
   const ctx = canvas.getContext("2d");
   const dpr = window.devicePixelRatio || 1;
@@ -918,7 +924,7 @@ function drawChart(series) {
   ctx.fillStyle = "#fbfcfb";
   ctx.fillRect(0, 0, width, height);
   const pad = { left: 54, right: 20, top: 18, bottom: 36 };
-  const values = series.map((item) => item.value);
+  const values = [...series, ...benchmarkSeries].map((item) => item.value);
   const min = Math.min(100, ...values);
   const max = Math.max(110, ...values);
   const x = (index) => pad.left + (index / Math.max(1, series.length - 1)) * (width - pad.left - pad.right);
@@ -945,16 +951,14 @@ function drawChart(series) {
     return;
   }
 
-  ctx.strokeStyle = "#176f5d";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  series.forEach((item, index) => {
-    const px = x(index);
-    const py = y(item.value);
-    if (index === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
-  });
-  ctx.stroke();
+  drawSeriesLine(ctx, benchmarkSeries, x, y, "#315f9f", 1.8);
+  drawSeriesLine(ctx, series, x, y, "#176f5d", 2.5);
+
+  ctx.fillStyle = "#1e2722";
+  ctx.font = "12px system-ui";
+  ctx.fillText("Metric fund", pad.left, pad.top + 8);
+  ctx.fillStyle = "#315f9f";
+  ctx.fillText("Benchmark", pad.left + 92, pad.top + 8);
 
   ctx.fillStyle = "#315f9f";
   const last = series[series.length - 1];
@@ -968,6 +972,20 @@ function drawChart(series) {
   ctx.textAlign = "right";
   ctx.fillText(last.period, width - pad.right, height - 12);
   ctx.textAlign = "left";
+}
+
+function drawSeriesLine(ctx, series, x, y, color, width) {
+  if (!series.length) return;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.beginPath();
+  series.forEach((item, index) => {
+    const px = x(index);
+    const py = y(item.value);
+    if (index === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.stroke();
 }
 
 function renderPeriodDetail(index) {
