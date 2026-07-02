@@ -89,6 +89,7 @@ async function init() {
   $("period-list").addEventListener("click", handlePeriodClick);
   $("saved-backtests").addEventListener("click", handleSavedBacktestClick);
   $("position-history").addEventListener("click", handlePositionHistoryClick);
+  $("copy-positions").addEventListener("click", copyPositionHistory);
   window.addEventListener("hashchange", renderRoute);
   await refreshSavedBacktests();
   renderRoute();
@@ -116,6 +117,47 @@ function renderRoute() {
       : "Define metrics, filter stocks, and roll positions as each company reports new data.";
   $("run").hidden = route === "positions";
   if (route === "positions") renderPositionHistory();
+}
+
+function setCopyStatus(message) {
+  const status = $("copy-positions-status");
+  if (!status) return;
+  status.textContent = message;
+  if (message) setTimeout(() => {
+    if (status.textContent === message) status.textContent = "";
+  }, 2500);
+}
+
+async function copyPositionHistory() {
+  const text = positionHistoryClipboardText(sortedPositionItems(state.positionItems || []));
+  if (!text) {
+    setCopyStatus("Nothing to copy");
+    return;
+  }
+  try {
+    await writeClipboardText(text);
+    setCopyStatus("Copied");
+  } catch (error) {
+    console.error(error);
+    setCopyStatus("Copy failed");
+  }
+}
+
+async function writeClipboardText(text) {
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.style.position = "fixed";
+  textarea.style.left = "-9999px";
+  document.body.appendChild(textarea);
+  textarea.select();
+  const copied = document.execCommand("copy");
+  textarea.remove();
+  if (!copied) throw new Error("Clipboard copy command failed.");
 }
 
 async function requestJson(url, options = {}) {
@@ -536,6 +578,8 @@ function renderPositionHistory() {
   const target = $("position-history");
   if (!target) return;
   const rows = sortedPositionItems(state.positionItems || []);
+  const copyButton = $("copy-positions");
+  if (copyButton) copyButton.disabled = !rows.length;
   if (!rows.length) {
     target.innerHTML = '<div class="empty">No positions yet.</div>';
     return;
@@ -587,6 +631,48 @@ function handlePositionHistoryClick(event) {
   renderPositionHistory();
 }
 
+
+function positionHistoryClipboardText(rows) {
+  if (!rows.length) return "";
+  const headers = [
+    "Rank",
+    "Ticker",
+    "Company",
+    "Held Months",
+    "Held",
+    "Intervals",
+    "First Held",
+    "Last Held",
+    "Average Return",
+    "Compounded Return",
+    "Latest Market Cap",
+    "Latest Revenue",
+  ];
+  const body = rows.map((row, index) => [
+    index + 1,
+    row.ticker || "",
+    row.companyName || "",
+    row.totalMonths ?? "",
+    formatHeldTime(row.totalMonths),
+    row.intervalCount ?? "",
+    row.firstHeld || "",
+    row.lastHeld || "",
+    finiteClipboardNumber(row.averageReturn),
+    finiteClipboardNumber(row.compoundedReturn),
+    finiteClipboardNumber(row.latestMarketCap),
+    finiteClipboardNumber(row.latestRevenue),
+  ]);
+  return [headers, ...body].map((cells) => cells.map(tsvCell).join("\t")).join("\n");
+}
+
+function finiteClipboardNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : "";
+}
+
+function tsvCell(value) {
+  return String(value ?? "").replace(/[\t\r\n]+/g, " ").trim();
+}
 
 function positionHistoryRowHtml(row, index) {
   const isExpanded = state.expandedPositionTicker === row.ticker;

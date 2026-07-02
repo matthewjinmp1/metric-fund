@@ -14,7 +14,7 @@ const sandbox = {
   setInterval() {},
 };
 vm.createContext(sandbox);
-vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.positionSummaryItems = positionSummaryItems; this.sortedPositionItems = sortedPositionItems; this.continuousPositionStreaks = continuousPositionStreaks; this.state = state;`, sandbox);
+vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.positionSummaryItems = positionSummaryItems; this.sortedPositionItems = sortedPositionItems; this.continuousPositionStreaks = continuousPositionStreaks; this.positionHistoryClipboardText = positionHistoryClipboardText; this.state = state;`, sandbox);
 
 assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "positions")'));
 assert.ok(styles.includes(".workspace.positions-route .sidebar"));
@@ -111,6 +111,12 @@ sandbox.state.positionSort = { key: "totalMonths", direction: "asc" };
 const heldAsc = sandbox.sortedPositionItems(positions);
 assert.strictEqual(heldAsc[0].ticker, "MSFT");
 assert.strictEqual(heldAsc[1].ticker, "AAPL");
+
+const copied = sandbox.positionHistoryClipboardText(tickerAsc);
+const copiedLines = copied.split("\n");
+assert.strictEqual(copiedLines[0], "Rank\tTicker\tCompany\tHeld Months\tHeld\tIntervals\tFirst Held\tLast Held\tAverage Return\tCompounded Return\tLatest Market Cap\tLatest Revenue");
+assert.ok(copiedLines[1].startsWith("1\tAAPL\tApple\t6\t6 mo\t2\t2023-12\t2024-06"));
+assert.ok(copiedLines[2].startsWith("2\tMSFT\tMicrosoft\t2\t2 mo\t2\t2024-01\t2024-03"));
 
 
 const streaks = sandbox.continuousPositionStreaks([

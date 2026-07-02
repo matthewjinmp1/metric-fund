@@ -99,7 +99,11 @@
             <section class="panel">
               <div class="panel-heading">
                 <h2>Position History</h2>
-                <a href="#/" class="ghost">Back</a>
+                <div class="panel-actions">
+                  <button id="copy-positions" class="ghost" type="button" disabled>Copy Table</button>
+                  <span id="copy-positions-status" class="copy-status" aria-live="polite"></span>
+                  <a href="#/" class="ghost">Back</a>
+                </div>
               </div>
               <div id="position-history" class="position-history"></div>
             </section>
