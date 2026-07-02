@@ -447,7 +447,6 @@ def build_backtest(payload):
     if conditions is None:
         conditions = [{"metric": "ROA", "operator": ">", "value": 0.1}]
     min_revenue = float(payload.get("minRevenue") or 0)
-    min_market_cap = float(payload.get("minMarketCap") or 0)
     metrics = compile_metrics(user_metrics)
     base_keys = set()
     for metric in metrics:
@@ -463,7 +462,6 @@ def build_backtest(payload):
     excluded = {
         "price": 0,
         "revenue": 0,
-        "marketCap": 0,
         "metricCondition": 0,
     }
     for row in rows:
@@ -485,9 +483,6 @@ def build_backtest(payload):
                 excluded["revenue"] += 1
                 continue
             market_cap = number_or_nan(get_value(data, "market_cap", index))
-            if min_market_cap and (not is_number(market_cap) or market_cap < min_market_cap):
-                excluded["marketCap"] += 1
-                continue
             total_return = ((next_price + (dividend if is_number(dividend) else 0)) / price) - 1
             months_held = period_months(period, next_period)
             if not is_number(total_return) or months_held <= 0:
@@ -542,7 +537,6 @@ def build_backtest(payload):
         "conditions": conditions,
         "filters": {
             "minRevenue": min_revenue,
-            "minMarketCap": min_market_cap,
         },
         "startValue": START_VALUE,
         "finalValue": strategy["finalValue"],
@@ -552,7 +546,7 @@ def build_backtest(payload):
         "series": strategy["series"],
         "benchmark": {
             "name": "Benchmark",
-            "description": "All stocks passing the base revenue and market-cap filters, with no metric conditions.",
+            "description": "All stocks passing the revenue filter, with no metric conditions.",
             "finalValue": benchmark["finalValue"],
             "totalReturn": benchmark["totalReturn"],
             "periods": benchmark["periods"],
@@ -562,7 +556,7 @@ def build_backtest(payload):
         "notes": [
             "Event-driven equal-weight portfolio.",
             "A stock enters when a qualifying financial datapoint appears; its position value updates only when that stock reaches its next datapoint.",
-            "The benchmark uses the same base revenue and market-cap filters but ignores metric conditions.",
+            "The benchmark uses the same revenue filter but ignores metric conditions.",
             "When datapoints add or remove active holdings, the portfolio rebalances equally across the active qualifying positions; between datapoints, position values are carried forward.",
             "No delisting, liquidity, slippage, survivorship, or filing-lag adjustments yet.",
         ],

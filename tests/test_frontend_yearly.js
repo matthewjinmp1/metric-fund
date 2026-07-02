@@ -19,7 +19,7 @@ vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.pos
 assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "positions")'));
 assert.ok(fullScript.includes('drawChart(result.series, benchmark.series || [])'));
 assert.ok(fullScript.includes('function drawSeriesLine'));
-assert.ok(fullScript.includes('id="min-market-cap"') || fs.readFileSync("public/index.html", "utf8").includes('id="min-market-cap"'));
+assert.ok(!fs.readFileSync("public/index.html", "utf8").includes('id="min-market-cap"'));
 assert.ok(styles.includes(".workspace.positions-route .sidebar"));
 
 const result = {

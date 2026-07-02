@@ -242,27 +242,37 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["series"][0]["sample"][0]["ticker"], "RATIO")
         self.assertAlmostEqual(result["finalValue"], 110)
 
-    def test_backtest_benchmark_and_strategy_share_market_cap_filter(self):
+    def test_backtest_benchmark_uses_revenue_filter_without_metric_conditions(self):
         temp, db_path = write_test_db(
             [
                 {
-                    "ticker": "LARGE",
+                    "ticker": "PASS",
                     "data": {
                         "period_end_date": ["2020-03", "2020-06"],
                         "net_income": [20, 20],
                         "total_assets": [100, 100],
                         "period_end_price": [10, 11],
-                        "market_cap": [2_000_000_000, 2_100_000_000],
+                        "revenue": [2_000_000_000, 2_100_000_000],
                     },
                 },
                 {
-                    "ticker": "SMALL",
+                    "ticker": "BENCH",
+                    "data": {
+                        "period_end_date": ["2020-03", "2020-06"],
+                        "net_income": [5, 5],
+                        "total_assets": [100, 100],
+                        "period_end_price": [10, 30],
+                        "revenue": [2_000_000_000, 2_100_000_000],
+                    },
+                },
+                {
+                    "ticker": "LOWREV",
                     "data": {
                         "period_end_date": ["2020-03", "2020-06"],
                         "net_income": [20, 20],
                         "total_assets": [100, 100],
-                        "period_end_price": [10, 30],
-                        "market_cap": [500_000_000, 600_000_000],
+                        "period_end_price": [10, 40],
+                        "revenue": [500_000_000, 600_000_000],
                     },
                 },
             ]
@@ -270,17 +280,18 @@ class BacktestTests(unittest.TestCase):
         payload = {
             "metrics": [{"name": "ROA", "formula": "net_income / total_assets"}],
             "conditions": [{"metric": "ROA", "operator": ">", "value": 0.1}],
-            "minMarketCap": 1_000_000_000,
+            "minRevenue": 1_000_000_000,
         }
 
         with temp, patch.object(server, "DB_PATH", db_path):
             result = server.build_backtest(payload)
 
-        self.assertEqual(result["filters"]["minMarketCap"], 1_000_000_000)
-        self.assertEqual(result["series"][0]["available"], 1)
-        self.assertEqual(result["series"][0]["sample"][0]["ticker"], "LARGE")
-        self.assertEqual(result["benchmark"]["series"][0]["holdings"], 1)
-        self.assertAlmostEqual(result["benchmark"]["finalValue"], 110)
+        self.assertEqual(result["filters"], {"minRevenue": 1_000_000_000})
+        self.assertEqual(result["series"][0]["available"], 2)
+        self.assertEqual(result["series"][0]["sample"][0]["ticker"], "PASS")
+        self.assertEqual(result["benchmark"]["series"][0]["holdings"], 2)
+        self.assertAlmostEqual(result["finalValue"], 110)
+        self.assertAlmostEqual(result["benchmark"]["finalValue"], 205)
 
     def test_backtest_rolls_staggered_company_dates_independently(self):
         temp, db_path = write_test_db(

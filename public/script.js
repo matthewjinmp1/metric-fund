@@ -358,7 +358,6 @@ async function runBacktest() {
         metrics: state.customMetrics,
         conditions: state.conditions,
         minRevenue: Number($("min-revenue").value || 0),
-        minMarketCap: Number($("min-market-cap").value || 0),
       }),
     });
     const data = await res.json();
@@ -381,7 +380,6 @@ function currentBacktestConfig() {
     metrics: state.customMetrics,
     conditions: state.conditions,
     minRevenue: Number($("min-revenue").value || 0),
-    minMarketCap: Number($("min-market-cap").value || 0),
   };
 }
 
@@ -427,7 +425,6 @@ async function loadSavedBacktest(id) {
   state.customMetrics = record.config?.metrics || state.customMetrics;
   state.conditions = record.config?.conditions || state.conditions;
   $("min-revenue").value = record.config?.minRevenue ?? $("min-revenue").value;
-  $("min-market-cap").value = record.config?.minMarketCap ?? $("min-market-cap").value;
   state.result = record.result;
   saveState();
   renderCustomMetrics();
