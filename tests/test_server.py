@@ -118,6 +118,46 @@ class BacktestTests(unittest.TestCase):
         self.assertNotIn("company_label", keys)
         self.assertEqual(examples["net_income"], 12)
 
+    def test_load_rows_reuses_cache_until_db_changes(self):
+        temp, db_path = write_test_db(
+            [
+                {
+                    "ticker": "AAA",
+                    "data": {
+                        "period_end_date": ["2020-03", "2020-06"],
+                        "period_end_price": [10, 12],
+                    },
+                }
+            ]
+        )
+
+        with temp, patch.object(server, "DB_PATH", db_path):
+            server._ROWS_CACHE["key"] = None
+            server._ROWS_CACHE["rows"] = None
+            rows = server.load_rows()
+            self.assertIs(rows, server.load_rows())
+
+            time.sleep(0.01)
+            conn = sqlite3.connect(db_path)
+            try:
+                conn.execute(
+                    "insert into financials values (?, ?, ?, ?, ?)",
+                    (
+                        "BBB",
+                        "BBB",
+                        "NYSE",
+                        json.dumps({"period_end_date": ["2020-03", "2020-06"], "period_end_price": [20, 22]}),
+                        "2026-01-02T00:00:00",
+                    ),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+            refreshed = server.load_rows()
+            self.assertIsNot(rows, refreshed)
+            self.assertEqual({row["ticker"] for row in refreshed}, {"AAA", "BBB"})
+
     def test_backtest_filters_conditions_and_uses_dividend_adjusted_return(self):
         temp, db_path = write_test_db(
             [

@@ -25,6 +25,7 @@ APP_STARTED_AT = time.time()
 SAVED_BACKTESTS_PATH = Path(
     os.environ.get("SAVED_BACKTESTS_PATH", ROOT / "data" / "saved_backtests.json")
 )
+_ROWS_CACHE = {"key": None, "rows": None}
 
 
 DEFAULT_METRICS = [
@@ -266,6 +267,11 @@ def delete_saved_backtest(record_id):
 def load_rows():
     if not DB_PATH.exists():
         raise FileNotFoundError(f"Financials DB not found: {DB_PATH}")
+    stat = DB_PATH.stat()
+    cache_key = (str(DB_PATH), stat.st_mtime_ns, stat.st_size)
+    if _ROWS_CACHE["key"] == cache_key and _ROWS_CACHE["rows"] is not None:
+        return _ROWS_CACHE["rows"]
+
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     try:
@@ -289,6 +295,8 @@ def load_rows():
                 "periods": get_periods(data),
             }
         )
+    _ROWS_CACHE["key"] = cache_key
+    _ROWS_CACHE["rows"] = parsed
     return parsed
 
 
@@ -375,7 +383,8 @@ def build_backtest(payload):
     rows = load_rows()
     by_start_period = {}
     by_exit_period = {}
-    available_intervals = []
+    available_start_counts = {}
+    available_end_counts = {}
     intervals = []
     snapshot_periods = set()
     excluded = {
@@ -397,7 +406,8 @@ def build_backtest(payload):
             if not (is_number(price) and is_number(next_price)) or price <= 0 or next_price <= 0:
                 excluded["price"] += 1
                 continue
-            available_intervals.append({"startPeriod": period, "endPeriod": next_period})
+            available_start_counts[period] = available_start_counts.get(period, 0) + 1
+            available_end_counts[next_period] = available_end_counts.get(next_period, 0) + 1
             snapshot_periods.add(period)
             snapshot_periods.add(next_period)
             revenue = number_or_nan(get_value(data, "revenue", index))
@@ -439,13 +449,15 @@ def build_backtest(payload):
     position_values = {}
     active_by_ticker = {}
     previous_value = START_VALUE
+    active_available_count = 0
     series = []
     month_indexes = [period_month_index(period) for period in snapshot_periods]
     month_indexes = [index for index in month_indexes if index is not None]
     periods = [period_from_month_index(index) for index in range(min(month_indexes), max(month_indexes) + 1)] if month_indexes else []
     for period in periods:
-        period_index = period_month_index(period)
         completed = by_exit_period.get(period, [])
+        active_available_count -= available_end_counts.get(period, 0)
+        active_available_count += available_start_counts.get(period, 0)
         for interval in completed:
             ticker = interval["ticker"]
             active_interval = active_by_ticker.pop(ticker, None)
@@ -475,11 +487,7 @@ def build_backtest(payload):
             }
             for ticker in active_tickers
         ]
-        available_count = sum(
-            1
-            for interval in available_intervals
-            if period_month_index(interval["startPeriod"]) <= period_index < period_month_index(interval["endPeriod"])
-        )
+        available_count = active_available_count
         series.append(
             {
                 "period": period,
