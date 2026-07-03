@@ -14,13 +14,16 @@ const sandbox = {
   setInterval() {},
 };
 vm.createContext(sandbox);
-vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.positionSummaryItems = positionSummaryItems; this.sortedPositionItems = sortedPositionItems; this.continuousPositionStreaks = continuousPositionStreaks; this.positionHistoryClipboardText = positionHistoryClipboardText; this.state = state;`, sandbox);
+vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.positionSummaryItems = positionSummaryItems; this.sortedPositionItems = sortedPositionItems; this.continuousPositionStreaks = continuousPositionStreaks; this.positionHistoryClipboardText = positionHistoryClipboardText; this.renderStockHistory = renderStockHistory; this.state = state;`, sandbox);
 
-assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "positions")'));
+assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "positions" || route === "stock")'));
 assert.ok(fullScript.includes('drawChart(result.series, benchmark.series || [])'));
 assert.ok(fullScript.includes('function drawSeriesLine'));
 assert.ok(!fs.readFileSync("public/index.html", "utf8").includes('id="min-market-cap"'));
 assert.ok(styles.includes(".workspace.positions-route .sidebar"));
+assert.ok(fullScript.includes('window.location.hash.startsWith("#/positions/")'));
+assert.ok(fullScript.includes('/api/stocks/${encodeURIComponent(ticker)}/history'));
+assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="stock-view"'));
 
 const result = {
   startValue: 100,
@@ -121,6 +124,9 @@ const copiedLines = copied.split("\n");
 assert.strictEqual(copiedLines[0], "Rank\tTicker\tCompany\tHeld Months\tHeld\tIntervals\tFirst Held\tLast Held\tCAGR\tCompounded Return\tLatest Market Cap\tLatest Revenue");
 assert.ok(copiedLines[1].startsWith("1\tAAPL\tApple\t6\t6 mo\t2\t2023-12\t2024-06"));
 assert.ok(copiedLines[2].startsWith("2\tMSFT\tMicrosoft\t2\t2 mo\t2\t2024-01\t2024-03"));
+
+assert.ok(fullScript.includes('data-position-expand'));
+assert.ok(fullScript.includes('href="#/positions/${encodeURIComponent(row.ticker)}"'));
 
 
 const streaks = sandbox.continuousPositionStreaks([

@@ -300,6 +300,39 @@ def load_rows():
     return parsed
 
 
+def stock_price_history(ticker):
+    requested = str(ticker or "").strip().upper()
+    if not requested:
+        return None
+    for row in load_rows():
+        if str(row["ticker"]).upper() != requested:
+            continue
+        data = row["data"]
+        dividends = data.get("dividends") if isinstance(data.get("dividends"), list) else []
+        history = []
+        for index, period in enumerate(row["periods"]):
+            price = number_or_nan(get_value(data, "period_end_price", index))
+            dividend = number_or_nan(dividends[index] if index < len(dividends) else 0)
+            revenue = number_or_nan(get_value(data, "revenue", index))
+            market_cap = number_or_nan(get_value(data, "market_cap", index))
+            history.append(
+                {
+                    "period": period,
+                    "periodEndPrice": price if is_number(price) else None,
+                    "dividend": dividend if is_number(dividend) else None,
+                    "revenue": revenue if is_number(revenue) else None,
+                    "marketCap": market_cap if is_number(market_cap) else None,
+                }
+            )
+        return {
+            "ticker": row["ticker"],
+            "companyName": row["company_name"],
+            "exchange": row["exchange"],
+            "history": history,
+        }
+    return None
+
+
 def metric_catalog(limit=1):
     if not DB_PATH.exists():
         raise FileNotFoundError(f"Financials DB not found: {DB_PATH}")
@@ -588,6 +621,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/saved-backtests":
             self.send_json({"backtests": list_saved_backtests()})
+            return
+        if parsed.path.startswith("/api/stocks/") and parsed.path.endswith("/history"):
+            ticker = unquote(parsed.path.split("/")[3])
+            history = stock_price_history(ticker)
+            if history:
+                self.send_json(history)
+            else:
+                self.send_json({"error": "Stock history not found."}, status=404)
             return
         if parsed.path.startswith("/api/saved-backtests/"):
             record = get_saved_backtest(unquote(parsed.path.rsplit("/", 1)[-1]))

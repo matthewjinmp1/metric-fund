@@ -118,6 +118,37 @@ class BacktestTests(unittest.TestCase):
         self.assertNotIn("company_label", keys)
         self.assertEqual(examples["net_income"], 12)
 
+    def test_stock_price_history_returns_price_and_dividend_rows(self):
+        temp, db_path = write_test_db(
+            [
+                {
+                    "ticker": "AAA",
+                    "company_name": "Alpha",
+                    "exchange": "NASDAQ",
+                    "data": {
+                        "period_end_date": ["2020-03", "2020-06"],
+                        "period_end_price": [10, 12],
+                        "dividends": [0, 0.2],
+                        "revenue": [1_000_000_000, 1_100_000_000],
+                        "market_cap": [2_000_000_000, 2_200_000_000],
+                    },
+                }
+            ]
+        )
+
+        with temp, patch.object(server, "DB_PATH", db_path):
+            server._ROWS_CACHE["key"] = None
+            server._ROWS_CACHE["rows"] = None
+            history = server.stock_price_history("aaa")
+
+        self.assertEqual(history["ticker"], "AAA")
+        self.assertEqual(history["companyName"], "Alpha")
+        self.assertEqual(history["exchange"], "NASDAQ")
+        self.assertEqual(history["history"][1]["period"], "2020-06")
+        self.assertEqual(history["history"][1]["periodEndPrice"], 12)
+        self.assertEqual(history["history"][1]["dividend"], 0.2)
+        self.assertEqual(history["history"][1]["revenue"], 1_100_000_000)
+
     def test_load_rows_reuses_cache_until_db_changes(self):
         temp, db_path = write_test_db(
             [

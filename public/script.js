@@ -9,6 +9,7 @@ const state = {
   positionItems: [],
   positionSort: { key: "totalMonths", direction: "desc" },
   expandedPositionTicker: null,
+  stockHistoryTicker: null,
 };
 
 const starterMetricRevisions = new Map(
@@ -96,27 +97,37 @@ async function init() {
 }
 
 function currentRoute() {
+  if (window.location.hash.startsWith("#/positions/")) return "stock";
   return window.location.hash === "#/positions" ? "positions" : "main";
+}
+
+function currentStockTicker() {
+  if (!window.location.hash.startsWith("#/positions/")) return "";
+  return decodeURIComponent(window.location.hash.slice("#/positions/".length)).trim().toUpperCase();
 }
 
 function renderRoute() {
   const route = currentRoute();
-  document.querySelector(".workspace")?.classList.toggle("positions-route", route === "positions");
+  document.querySelector(".workspace")?.classList.toggle("positions-route", route === "positions" || route === "stock");
   document.querySelectorAll("[data-view]").forEach((view) => {
     view.hidden = view.dataset.view !== route;
   });
   document.querySelectorAll("[data-route-link]").forEach((link) => {
-    const isCurrent = link.dataset.routeLink === route;
+    const isCurrent = link.dataset.routeLink === (route === "stock" ? "positions" : route);
     link.classList.toggle("selected", isCurrent);
     link.setAttribute("aria-current", isCurrent ? "page" : "false");
   });
-  $("page-title").textContent = route === "positions" ? "Position History" : "Build A Fund Rule";
+  const ticker = currentStockTicker();
+  $("page-title").textContent = route === "stock" ? `${ticker} History` : route === "positions" ? "Position History" : "Build A Fund Rule";
   $("page-subtitle").textContent =
-    route === "positions"
-      ? "Rank holdings across the whole backtest by total time held."
-      : "Define metrics, filter stocks, and roll positions as each company reports new data.";
-  $("run").hidden = route === "positions";
+    route === "stock"
+      ? "Period-end price and dividend history from the QuickFS data."
+      : route === "positions"
+        ? "Rank holdings across the whole backtest by total time held."
+        : "Define metrics, filter stocks, and roll positions as each company reports new data.";
+  $("run").hidden = route !== "main";
   if (route === "positions") renderPositionHistory();
+  if (route === "stock") loadStockHistory(ticker);
 }
 
 function setCopyStatus(message) {
@@ -577,6 +588,61 @@ function positionSummaryItems(result) {
     .sort((a, b) => b.totalMonths - a.totalMonths || String(a.ticker).localeCompare(String(b.ticker)));
 }
 
+async function loadStockHistory(ticker) {
+  const target = $("stock-history");
+  if (!target || !ticker) return;
+  if (state.stockHistoryTicker === ticker && target.dataset.loadedTicker === ticker) return;
+  state.stockHistoryTicker = ticker;
+  $("stock-title").textContent = `${ticker} Stock History`;
+  target.dataset.loadedTicker = "";
+  target.innerHTML = '<div class="empty">Loading stock history...</div>';
+  try {
+    const data = await requestJson(`/api/stocks/${encodeURIComponent(ticker)}/history`);
+    target.dataset.loadedTicker = ticker;
+    renderStockHistory(data);
+  } catch (error) {
+    target.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+function renderStockHistory(data) {
+  const target = $("stock-history");
+  if (!target) return;
+  $("stock-title").textContent = `${data.ticker} Stock History`;
+  const rows = data.history || [];
+  if (!rows.length) {
+    target.innerHTML = '<div class="empty">No stock history found.</div>';
+    return;
+  }
+  target.innerHTML = `
+    <p class="stock-meta">${escapeHtml(data.companyName || "")} ${data.exchange ? `· ${escapeHtml(data.exchange)}` : ""}</p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Period</th>
+            <th>Period End Price</th>
+            <th>Dividend</th>
+            <th>Revenue</th>
+            <th>Market Cap</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map((row) => `
+            <tr>
+              <td>${escapeHtml(row.period)}</td>
+              <td>${formatNumber(row.periodEndPrice)}</td>
+              <td>${formatNumber(row.dividend)}</td>
+              <td>${formatNumber(row.revenue)}</td>
+              <td>${formatNumber(row.marketCap)}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
 function renderPositionHistory() {
   const target = $("position-history");
   if (!target) return;
@@ -593,6 +659,7 @@ function renderPositionHistory() {
         <thead>
           <tr>
             <th>Rank</th>
+            <th>Periods</th>
             ${sortablePositionHeader("ticker", "Ticker")}
             ${sortablePositionHeader("companyName", "Company")}
             ${sortablePositionHeader("totalMonths", "Held")}
@@ -627,9 +694,9 @@ function handlePositionHistoryClick(event) {
     renderPositionHistory();
     return;
   }
-  const rowButton = event.target.closest("[data-position-ticker]");
+  const rowButton = event.target.closest("[data-position-expand]");
   if (!rowButton) return;
-  const ticker = rowButton.dataset.positionTicker;
+  const ticker = rowButton.dataset.positionExpand;
   state.expandedPositionTicker = state.expandedPositionTicker === ticker ? null : ticker;
   renderPositionHistory();
 }
@@ -690,7 +757,8 @@ function positionHistoryRowHtml(row, index) {
   return `
     <tr>
       <td>${index + 1}</td>
-      <td><button class="link-button" type="button" data-position-ticker="${escapeAttr(row.ticker)}" aria-expanded="${isExpanded}">${escapeHtml(row.ticker)}</button></td>
+      <td><button class="link-button" type="button" data-position-expand="${escapeAttr(row.ticker)}" aria-expanded="${isExpanded}">Periods</button></td>
+      <td><a class="link-button" href="#/positions/${encodeURIComponent(row.ticker)}">${escapeHtml(row.ticker)}</a></td>
       <td>${escapeHtml(row.companyName || "")}</td>
       <td>${formatHeldTime(row.totalMonths)}</td>
       <td>${formatCount(row.intervalCount)}</td>
@@ -709,7 +777,7 @@ function positionStreakDetailHtml(row) {
   const streaks = continuousPositionStreaks(row.intervals || []);
   return `
     <tr class="position-detail-row">
-      <td colspan="11">
+      <td colspan="12">
         <div class="position-detail">
           <table>
             <thead>

@@ -425,6 +425,12 @@ canvas {
   background: #fbfcfb;
 }
 
+.stock-meta {
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 10px;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
