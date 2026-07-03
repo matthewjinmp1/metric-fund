@@ -293,6 +293,46 @@ class BacktestTests(unittest.TestCase):
         self.assertAlmostEqual(result["finalValue"], 110)
         self.assertAlmostEqual(result["benchmark"]["finalValue"], 205)
 
+    def test_backtest_benchmark_is_market_cap_weighted_when_caps_are_available(self):
+        temp, db_path = write_test_db(
+            [
+                {
+                    "ticker": "MEGA",
+                    "data": {
+                        "period_end_date": ["2020-03", "2020-06"],
+                        "net_income": [20, 20],
+                        "total_assets": [100, 100],
+                        "period_end_price": [10, 10],
+                        "revenue": [2_000_000_000, 2_100_000_000],
+                        "market_cap": [9_000_000_000, 9_000_000_000],
+                    },
+                },
+                {
+                    "ticker": "SMALL",
+                    "data": {
+                        "period_end_date": ["2020-03", "2020-06"],
+                        "net_income": [20, 20],
+                        "total_assets": [100, 100],
+                        "period_end_price": [10, 20],
+                        "revenue": [2_000_000_000, 2_100_000_000],
+                        "market_cap": [1_000_000_000, 2_000_000_000],
+                    },
+                },
+            ]
+        )
+        payload = {
+            "metrics": [{"name": "ROA", "formula": "net_income / total_assets"}],
+            "conditions": [],
+            "minRevenue": 1_000_000_000,
+        }
+
+        with temp, patch.object(server, "DB_PATH", db_path):
+            result = server.build_backtest(payload)
+
+        self.assertAlmostEqual(result["finalValue"], 150)
+        self.assertAlmostEqual(result["benchmark"]["finalValue"], 110)
+        self.assertIn("Market-cap-weighted", result["benchmark"]["description"])
+
     def test_backtest_rolls_staggered_company_dates_independently(self):
         temp, db_path = write_test_db(
             [

@@ -369,7 +369,7 @@ def passes_conditions(values, conditions):
     return True
 
 
-def simulate_portfolio(intervals, available_start_counts, available_end_counts, snapshot_periods, include_samples=True):
+def simulate_portfolio(intervals, available_start_counts, available_end_counts, snapshot_periods, include_samples=True, weight_by="equal"):
     by_start_period = {}
     by_exit_period = {}
     for interval in intervals:
@@ -403,8 +403,21 @@ def simulate_portfolio(intervals, available_start_counts, available_end_counts, 
         total_value = cash_value + sum(position_values.values())
         active_tickers = sorted(active_by_ticker)
         if active_tickers:
-            equal_value = total_value / len(active_tickers)
-            position_values = {ticker: equal_value for ticker in active_tickers}
+            if weight_by == "marketCap":
+                cap_weights = {
+                    ticker: active_by_ticker[ticker].get("marketCap")
+                    for ticker in active_tickers
+                    if is_number(active_by_ticker[ticker].get("marketCap")) and active_by_ticker[ticker].get("marketCap") > 0
+                }
+                cap_sum = sum(cap_weights.values())
+                if cap_sum > 0:
+                    position_values = {ticker: total_value * (cap_weights.get(ticker, 0) / cap_sum) for ticker in active_tickers}
+                else:
+                    equal_value = total_value / len(active_tickers)
+                    position_values = {ticker: equal_value for ticker in active_tickers}
+            else:
+                equal_value = total_value / len(active_tickers)
+                position_values = {ticker: equal_value for ticker in active_tickers}
             cash_value = 0
         else:
             position_values = {}
@@ -529,6 +542,7 @@ def build_backtest(payload):
         available_end_counts,
         snapshot_periods,
         include_samples=False,
+        weight_by="marketCap",
     )
 
     return {
@@ -546,7 +560,7 @@ def build_backtest(payload):
         "series": strategy["series"],
         "benchmark": {
             "name": "Benchmark",
-            "description": "All stocks passing the revenue filter, with no metric conditions.",
+            "description": "Market-cap-weighted portfolio of stocks passing the revenue filter, with no metric conditions.",
             "finalValue": benchmark["finalValue"],
             "totalReturn": benchmark["totalReturn"],
             "periods": benchmark["periods"],
@@ -556,7 +570,7 @@ def build_backtest(payload):
         "notes": [
             "Event-driven equal-weight portfolio.",
             "A stock enters when a qualifying financial datapoint appears; its position value updates only when that stock reaches its next datapoint.",
-            "The benchmark uses the same revenue filter but ignores metric conditions.",
+            "The benchmark is market-cap weighted and uses the same revenue filter but ignores metric conditions.",
             "When datapoints add or remove active holdings, the portfolio rebalances equally across the active qualifying positions; between datapoints, position values are carried forward.",
             "No delisting, liquidity, slippage, survivorship, or filing-lag adjustments yet.",
         ],
