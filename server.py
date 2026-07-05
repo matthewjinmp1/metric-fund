@@ -493,6 +493,7 @@ def build_backtest(payload):
     if conditions is None:
         conditions = [{"metric": "ROA", "operator": ">", "value": 0.1}]
     min_revenue = float(payload.get("minRevenue") or 0)
+    start_year = int(float(payload.get("startYear") or 0))
     metrics = compile_metrics(user_metrics)
     base_keys = set()
     for metric in metrics:
@@ -508,6 +509,7 @@ def build_backtest(payload):
     excluded = {
         "price": 0,
         "revenue": 0,
+        "startYear": 0,
         "metricCondition": 0,
     }
     for row in rows:
@@ -518,6 +520,10 @@ def build_backtest(payload):
         dividends = data.get("dividends") if isinstance(data.get("dividends"), list) else []
         for index, period in enumerate(row["periods"][:-1]):
             next_period = row["periods"][index + 1] if index + 1 < len(row["periods"]) else None
+            period_year = int(str(period)[:4]) if str(period)[:4].isdigit() else 0
+            if start_year and period_year < start_year:
+                excluded["startYear"] += 1
+                continue
             price = number_or_nan(get_value(data, "period_end_price", index))
             next_price = number_or_nan(get_value(data, "period_end_price", index + 1))
             dividend = number_or_nan(dividends[index + 1] if index + 1 < len(dividends) else 0)
@@ -583,6 +589,7 @@ def build_backtest(payload):
         "conditions": conditions,
         "filters": {
             "minRevenue": min_revenue,
+            "startYear": start_year or None,
         },
         "startValue": START_VALUE,
         "finalValue": strategy["finalValue"],
@@ -602,7 +609,7 @@ def build_backtest(payload):
         "notes": [
             "Event-driven equal-weight portfolio.",
             "A stock enters when a qualifying financial datapoint appears; its position value updates only when that stock reaches its next datapoint.",
-            "The benchmark uses the same equal-weight portfolio mechanism and revenue filter but ignores metric conditions.",
+            "The benchmark uses the same equal-weight portfolio mechanism, revenue filter, and start year but ignores metric conditions.",
             "When datapoints add or remove active holdings, the portfolio rebalances equally across the active qualifying positions; between datapoints, position values are carried forward.",
             "Returns include the next raw dividend in each stock interval.",
             "No delisting, liquidity, slippage, survivorship, or filing-lag adjustments yet.",

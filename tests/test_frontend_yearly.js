@@ -20,6 +20,8 @@ assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "p
 assert.ok(fullScript.includes('drawChart(result.series, benchmark.series || [])'));
 assert.ok(fullScript.includes('function drawSeriesLine'));
 assert.ok(!fs.readFileSync("public/index.html", "utf8").includes('id="min-market-cap"'));
+assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="start-year"'));
+assert.ok(fullScript.includes('startYear: Number($("start-year").value || 0) || null'));
 assert.ok(styles.includes(".workspace.positions-route .sidebar"));
 assert.ok(fullScript.includes('window.location.hash.startsWith("#/positions/")'));
 assert.ok(fullScript.includes('/api/stocks/${encodeURIComponent(ticker)}/history'));
