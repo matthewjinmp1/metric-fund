@@ -36,6 +36,7 @@
             <div class="top-actions">
               <a href="#/" class="ghost nav-link" data-route-link="main">Builder</a>
               <a href="#/positions" class="ghost nav-link" data-route-link="positions">Position History</a>
+              <a href="#/stocks" class="ghost nav-link" data-route-link="stockSearch">Stock Search</a>
               <button id="run" class="primary">Run Backtest</button>
             </div>
           </div>
@@ -106,6 +107,22 @@
                 </div>
               </div>
               <div id="position-history" class="position-history"></div>
+            </section>
+          </div>
+
+          <div id="stock-search-view" data-view="stockSearch" hidden>
+            <section class="panel">
+              <div class="panel-heading">
+                <h2>Stock Search</h2>
+              </div>
+              <form id="stock-search-form" class="stock-search-form">
+                <label>
+                  Ticker
+                  <input id="stock-search-input" type="search" placeholder="AAPL" autocomplete="off" />
+                </label>
+                <button class="primary" type="submit">Search</button>
+              </form>
+              <div id="stock-search-history" class="position-history stock-search-results"></div>
             </section>
           </div>
 

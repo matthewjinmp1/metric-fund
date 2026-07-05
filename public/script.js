@@ -10,6 +10,7 @@ const state = {
   positionSort: { key: "totalMonths", direction: "desc" },
   expandedPositionTicker: null,
   stockHistoryTicker: null,
+  searchedStockTicker: null,
 };
 
 const starterMetricRevisions = new Map(
@@ -91,6 +92,7 @@ async function init() {
   $("saved-backtests").addEventListener("click", handleSavedBacktestClick);
   $("position-history").addEventListener("click", handlePositionHistoryClick);
   $("copy-positions").addEventListener("click", copyPositionHistory);
+  $("stock-search-form").addEventListener("submit", handleStockSearchSubmit);
   window.addEventListener("hashchange", renderRoute);
   await refreshSavedBacktests();
   renderRoute();
@@ -98,6 +100,7 @@ async function init() {
 
 function currentRoute() {
   if (window.location.hash.startsWith("#/positions/")) return "stock";
+  if (window.location.hash === "#/stocks") return "stockSearch";
   return window.location.hash === "#/positions" ? "positions" : "main";
 }
 
@@ -108,7 +111,7 @@ function currentStockTicker() {
 
 function renderRoute() {
   const route = currentRoute();
-  document.querySelector(".workspace")?.classList.toggle("positions-route", route === "positions" || route === "stock");
+  document.querySelector(".workspace")?.classList.toggle("positions-route", route === "positions" || route === "stock" || route === "stockSearch");
   document.querySelectorAll("[data-view]").forEach((view) => {
     view.hidden = view.dataset.view !== route;
   });
@@ -118,16 +121,40 @@ function renderRoute() {
     link.setAttribute("aria-current", isCurrent ? "page" : "false");
   });
   const ticker = currentStockTicker();
-  $("page-title").textContent = route === "stock" ? `${ticker} History` : route === "positions" ? "Position History" : "Build A Fund Rule";
+  $("page-title").textContent =
+    route === "stock" ? `${ticker} History` : route === "positions" ? "Position History" : route === "stockSearch" ? "Stock Search" : "Build A Fund Rule";
   $("page-subtitle").textContent =
     route === "stock"
       ? "Period-end price and dividend history from the QuickFS data."
       : route === "positions"
         ? "Rank holdings across the whole backtest by total time held."
-        : "Define metrics, filter stocks, and roll positions as each company reports new data.";
+        : route === "stockSearch"
+          ? "Look up any ticker and review its QuickFS price, dividend, revenue, and market cap history."
+          : "Define metrics, filter stocks, and roll positions as each company reports new data.";
   $("run").hidden = route !== "main";
   if (route === "positions") renderPositionHistory();
   if (route === "stock") loadStockHistory(ticker);
+  if (route === "stockSearch") renderStockSearch();
+}
+
+function handleStockSearchSubmit(event) {
+  event.preventDefault();
+  const ticker = $("stock-search-input").value.trim().toUpperCase();
+  if (!ticker) return;
+  $("stock-search-input").value = ticker;
+  loadStockHistory(ticker, {
+    targetId: "stock-search-history",
+    cacheKey: "searchedStockTicker",
+    title: `${ticker} Stock History`,
+  });
+}
+
+function renderStockSearch() {
+  const target = $("stock-search-history");
+  if (!target) return;
+  if (!target.dataset.loadedTicker) {
+    target.innerHTML = '<div class="empty">Search for a ticker to see stock history.</div>';
+  }
 }
 
 function setCopyStatus(message) {
@@ -588,33 +615,29 @@ function positionSummaryItems(result) {
     .sort((a, b) => b.totalMonths - a.totalMonths || String(a.ticker).localeCompare(String(b.ticker)));
 }
 
-async function loadStockHistory(ticker) {
-  const target = $("stock-history");
+async function loadStockHistory(ticker, options = {}) {
+  const targetId = options.targetId || "stock-history";
+  const cacheKey = options.cacheKey || "stockHistoryTicker";
+  const target = $(targetId);
   if (!target || !ticker) return;
-  if (state.stockHistoryTicker === ticker && target.dataset.loadedTicker === ticker) return;
-  state.stockHistoryTicker = ticker;
-  $("stock-title").textContent = `${ticker} Stock History`;
+  if (state[cacheKey] === ticker && target.dataset.loadedTicker === ticker) return;
+  state[cacheKey] = ticker;
+  if (!options.targetId) $("stock-title").textContent = `${ticker} Stock History`;
   target.dataset.loadedTicker = "";
   target.innerHTML = '<div class="empty">Loading stock history...</div>';
   try {
     const data = await requestJson(`/api/stocks/${encodeURIComponent(ticker)}/history`);
     target.dataset.loadedTicker = ticker;
-    renderStockHistory(data);
+    renderStockHistory(data, { targetId, title: options.title });
   } catch (error) {
     target.innerHTML = `<div class="error">${escapeHtml(error.message)}</div>`;
   }
 }
 
-function renderStockHistory(data) {
-  const target = $("stock-history");
-  if (!target) return;
-  $("stock-title").textContent = `${data.ticker} Stock History`;
+function stockHistoryHtml(data) {
   const rows = data.history || [];
-  if (!rows.length) {
-    target.innerHTML = '<div class="empty">No stock history found.</div>';
-    return;
-  }
-  target.innerHTML = `
+  if (!rows.length) return '<div class="empty">No stock history found.</div>';
+  return `
     <p class="stock-meta">${escapeHtml(data.companyName || "")} ${data.exchange ? `· ${escapeHtml(data.exchange)}` : ""}</p>
     <div class="table-wrap">
       <table>
@@ -641,6 +664,13 @@ function renderStockHistory(data) {
       </table>
     </div>
   `;
+}
+
+function renderStockHistory(data, options = {}) {
+  const target = $(options.targetId || "stock-history");
+  if (!target) return;
+  if (!options.targetId) $("stock-title").textContent = `${data.ticker} Stock History`;
+  target.innerHTML = options.title ? `<h3 class="stock-result-title">${escapeHtml(options.title)}</h3>${stockHistoryHtml(data)}` : stockHistoryHtml(data);
 }
 
 function renderPositionHistory() {

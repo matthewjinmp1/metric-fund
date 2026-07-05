@@ -16,7 +16,7 @@ const sandbox = {
 vm.createContext(sandbox);
 vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.positionSummaryItems = positionSummaryItems; this.sortedPositionItems = sortedPositionItems; this.continuousPositionStreaks = continuousPositionStreaks; this.positionHistoryClipboardText = positionHistoryClipboardText; this.renderStockHistory = renderStockHistory; this.state = state;`, sandbox);
 
-assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "positions" || route === "stock")'));
+assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "positions" || route === "stock" || route === "stockSearch")'));
 assert.ok(fullScript.includes('drawChart(result.series, benchmark.series || [])'));
 assert.ok(fullScript.includes('function drawSeriesLine'));
 assert.ok(!fs.readFileSync("public/index.html", "utf8").includes('id="min-market-cap"'));
@@ -24,6 +24,9 @@ assert.ok(styles.includes(".workspace.positions-route .sidebar"));
 assert.ok(fullScript.includes('window.location.hash.startsWith("#/positions/")'));
 assert.ok(fullScript.includes('/api/stocks/${encodeURIComponent(ticker)}/history'));
 assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="stock-view"'));
+assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="stock-search-view"'));
+assert.ok(fullScript.includes('function handleStockSearchSubmit'));
+assert.ok(fullScript.includes('renderStockHistory(data, { targetId, title: options.title })'));
 
 const result = {
   startValue: 100,

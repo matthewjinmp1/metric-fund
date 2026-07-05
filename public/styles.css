@@ -431,6 +431,23 @@ canvas {
   margin-bottom: 10px;
 }
 
+.stock-search-form {
+  display: grid;
+  grid-template-columns: minmax(180px, 320px) auto;
+  gap: 10px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+
+.stock-search-results {
+  min-height: 120px;
+}
+
+.stock-result-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
 table {
   width: 100%;
   border-collapse: collapse;
@@ -529,6 +546,10 @@ th {
 
   .top-actions {
     justify-content: flex-start;
+  }
+
+  .stock-search-form {
+    grid-template-columns: 1fr;
   }
 }
 
