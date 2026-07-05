@@ -63,6 +63,7 @@ assert.strictEqual(years.length, 1);
 assert.strictEqual(years[0].year, "2024");
 assert.strictEqual(years[0].rows.length, 2);
 assert.strictEqual(years[0].uniqueStocks, 1);
+assert.ok(Math.abs(years[0].ownedPct - 1 / 11) < 0.000001);
 assert.strictEqual(
   JSON.stringify(years[0].rows.map((row) => `${row.ticker}:${row.startPeriod}-${row.endPeriod}`)),
   JSON.stringify(["AAPL:2023-12-2024-03", "AAPL:2024-03-2024-06"]),
@@ -133,6 +134,8 @@ assert.ok(copiedLines[1].startsWith("1\tAAPL\tApple\t6\t6 mo\t2\t2023-12\t2024-0
 assert.ok(copiedLines[2].startsWith("2\tMSFT\tMicrosoft\t2\t2 mo\t2\t2024-01\t2024-03"));
 
 assert.ok(fullScript.includes('unique stocks'));
+assert.ok(fullScript.includes('owned'));
+assert.ok(fullScript.includes('of max available'));
 assert.ok(fullScript.includes('unique active stocks'));
 assert.ok(fullScript.includes('data-position-expand'));
 assert.ok(fullScript.includes('href="#/positions/${encodeURIComponent(row.ticker)}"'));
