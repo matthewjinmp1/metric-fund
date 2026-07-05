@@ -521,12 +521,12 @@ function renderResult() {
   renderPositionHistory();
   $("period-list").innerHTML = yearlyItems
     .map(
-      ({ item, index, year, yearReturn, rows, available }) =>
+      ({ item, index, year, yearReturn, uniqueStocks, available }) =>
         `<div class="period-row">
           <button class="period-item" type="button" data-period-index="${index}" aria-pressed="false">
             <strong>${year}</strong>
             <span>${item.period}</span>
-            <span>${formatCount(rows.length)} holding intervals</span>
+            <span>${formatCount(uniqueStocks)} unique stocks</span>
             <span>${formatCount(available)} max available</span>
             <span>${formatPct(yearReturn)} year return</span>
           </button>
@@ -545,9 +545,11 @@ function yearlyPeriodItems(result) {
     const existing = byYear.get(year);
     const startValue = existing?.startValue ?? previousValue;
     const rowsByInterval = existing?.rowsByInterval || new Map();
+    const uniqueTickers = existing?.uniqueTickers || new Set();
     (item.sample || []).forEach((row) => {
       const key = `${row.ticker}|${row.startPeriod}|${row.endPeriod}`;
       if (!rowsByInterval.has(key)) rowsByInterval.set(key, row);
+      if (row.ticker) uniqueTickers.add(row.ticker);
     });
     byYear.set(year, {
       item,
@@ -556,6 +558,8 @@ function yearlyPeriodItems(result) {
       startValue,
       yearReturn: item.value / startValue - 1,
       rowsByInterval,
+      uniqueTickers,
+      uniqueStocks: uniqueTickers.size,
       rows: [...rowsByInterval.values()].sort(compareHoldingRows),
       available: Math.max(existing?.available || 0, item.available || 0),
       completed: (existing?.completed || 0) + (item.completed || 0),
@@ -1104,7 +1108,7 @@ function periodDetailHtml(index) {
   const yearlyItem = yearlyItemForPeriodIndex(index);
   const rows = yearlyItem?.rows || item.sample || [];
   const heading = yearlyItem
-    ? `${yearlyItem.year}: ${formatCount(rows.length)} unique active holding intervals, ${formatCount(yearlyItem.available)} max available stocks, ${formatCount(yearlyItem.completed)} intervals closed, year return ${formatPct(yearlyItem.yearReturn)}`
+    ? `${yearlyItem.year}: ${formatCount(yearlyItem.uniqueStocks)} unique active stocks, ${formatCount(yearlyItem.available)} max available stocks, ${formatCount(yearlyItem.completed)} intervals closed, year return ${formatPct(yearlyItem.yearReturn)}`
     : `${item.period}: ${formatCount(item.holdings)} active holdings from ${formatCount(item.available)} available stocks, ${formatCount(item.completed || 0)} intervals closed, monthly return ${formatPct(item.return)}`;
   return `
     <p>${heading}</p>
