@@ -575,7 +575,6 @@ def build_backtest(payload):
         available_end_counts,
         snapshot_periods,
         include_samples=False,
-        weight_by="marketCap",
     )
 
     return {
@@ -593,7 +592,7 @@ def build_backtest(payload):
         "series": strategy["series"],
         "benchmark": {
             "name": "Benchmark",
-            "description": "Market-cap-weighted portfolio of stocks passing the revenue filter, with no metric conditions.",
+            "description": "Equal-weight portfolio of stocks passing the revenue filter, with no metric conditions.",
             "finalValue": benchmark["finalValue"],
             "totalReturn": benchmark["totalReturn"],
             "periods": benchmark["periods"],
@@ -603,7 +602,7 @@ def build_backtest(payload):
         "notes": [
             "Event-driven equal-weight portfolio.",
             "A stock enters when a qualifying financial datapoint appears; its position value updates only when that stock reaches its next datapoint.",
-            "The benchmark is market-cap weighted and uses the same revenue filter but ignores metric conditions.",
+            "The benchmark uses the same equal-weight portfolio mechanism and revenue filter but ignores metric conditions.",
             "When datapoints add or remove active holdings, the portfolio rebalances equally across the active qualifying positions; between datapoints, position values are carried forward.",
             "Returns include the next raw dividend in each stock interval.",
             "No delisting, liquidity, slippage, survivorship, or filing-lag adjustments yet.",

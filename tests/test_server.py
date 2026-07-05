@@ -324,7 +324,7 @@ class BacktestTests(unittest.TestCase):
         self.assertAlmostEqual(result["finalValue"], 110)
         self.assertAlmostEqual(result["benchmark"]["finalValue"], 205)
 
-    def test_backtest_benchmark_is_market_cap_weighted_when_caps_are_available(self):
+    def test_backtest_benchmark_is_equal_weight_even_when_caps_are_available(self):
         temp, db_path = write_test_db(
             [
                 {
@@ -361,8 +361,8 @@ class BacktestTests(unittest.TestCase):
             result = server.build_backtest(payload)
 
         self.assertAlmostEqual(result["finalValue"], 150)
-        self.assertAlmostEqual(result["benchmark"]["finalValue"], 110)
-        self.assertIn("Market-cap-weighted", result["benchmark"]["description"])
+        self.assertAlmostEqual(result["benchmark"]["finalValue"], 150)
+        self.assertIn("Equal-weight", result["benchmark"]["description"])
 
     def test_backtest_rolls_staggered_company_dates_independently(self):
         temp, db_path = write_test_db(
