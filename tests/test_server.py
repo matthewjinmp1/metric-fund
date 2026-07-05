@@ -189,7 +189,7 @@ class BacktestTests(unittest.TestCase):
             self.assertIsNot(rows, refreshed)
             self.assertEqual({row["ticker"] for row in refreshed}, {"AAA", "BBB"})
 
-    def test_backtest_filters_conditions_and_uses_price_only_return(self):
+    def test_backtest_filters_conditions_and_uses_dividend_adjusted_return(self):
         temp, db_path = write_test_db(
             [
                 {
@@ -236,13 +236,12 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["series"][3]["completedSample"][0]["ticker"], "AAA")
         self.assertEqual(result["series"][3]["completedSample"][0]["startPeriod"], "2020-03")
         self.assertEqual(result["series"][3]["completedSample"][0]["endPeriod"], "2020-06")
-        self.assertAlmostEqual(result["series"][3]["return"], 0.2)
+        self.assertAlmostEqual(result["series"][3]["return"], 0.3)
         self.assertEqual(result["series"][6]["completedSample"][0]["ticker"], "BBB")
-        self.assertAlmostEqual(result["finalValue"], 132.0)
+        self.assertAlmostEqual(result["finalValue"], 143.0)
         self.assertIn("benchmark", result)
-        self.assertAlmostEqual(result["benchmark"]["finalValue"], 148.0)
+        self.assertAlmostEqual(result["benchmark"]["finalValue"], 152.625)
         self.assertEqual(result["benchmark"]["series"][0]["holdings"], 2)
-        self.assertIn("price-only", " ".join(result["notes"]))
 
     def test_default_roa_uses_quickfs_ratio_instead_of_quarterly_income_over_assets(self):
         temp, db_path = write_test_db(

@@ -121,7 +121,7 @@ function renderRoute() {
   $("page-title").textContent = route === "stock" ? `${ticker} History` : route === "positions" ? "Position History" : "Build A Fund Rule";
   $("page-subtitle").textContent =
     route === "stock"
-      ? "Period-end price and raw dividend history from the QuickFS data."
+      ? "Period-end price and dividend history from the QuickFS data."
       : route === "positions"
         ? "Rank holdings across the whole backtest by total time held."
         : "Define metrics, filter stocks, and roll positions as each company reports new data.";

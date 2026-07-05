@@ -515,10 +515,12 @@ def build_backtest(payload):
         prices = data.get("period_end_price")
         if not isinstance(prices, list) or len(prices) < 2:
             continue
+        dividends = data.get("dividends") if isinstance(data.get("dividends"), list) else []
         for index, period in enumerate(row["periods"][:-1]):
             next_period = row["periods"][index + 1] if index + 1 < len(row["periods"]) else None
             price = number_or_nan(get_value(data, "period_end_price", index))
             next_price = number_or_nan(get_value(data, "period_end_price", index + 1))
+            dividend = number_or_nan(dividends[index + 1] if index + 1 < len(dividends) else 0)
             if not (is_number(price) and is_number(next_price)) or price <= 0 or next_price <= 0:
                 excluded["price"] += 1
                 continue
@@ -527,7 +529,7 @@ def build_backtest(payload):
                 excluded["revenue"] += 1
                 continue
             market_cap = number_or_nan(get_value(data, "market_cap", index))
-            total_return = (next_price / price) - 1
+            total_return = ((next_price + (dividend if is_number(dividend) else 0)) / price) - 1
             months_held = period_months(period, next_period)
             if not is_number(total_return) or months_held <= 0:
                 continue
@@ -603,7 +605,7 @@ def build_backtest(payload):
             "A stock enters when a qualifying financial datapoint appears; its position value updates only when that stock reaches its next datapoint.",
             "The benchmark is market-cap weighted and uses the same revenue filter but ignores metric conditions.",
             "When datapoints add or remove active holdings, the portfolio rebalances equally across the active qualifying positions; between datapoints, position values are carried forward.",
-            "Returns are price-only for now; raw dividends are shown in stock history but excluded until the QuickFS dividend field is normalized.",
+            "Returns include the next raw dividend in each stock interval.",
             "No delisting, liquidity, slippage, survivorship, or filing-lag adjustments yet.",
         ],
     }
