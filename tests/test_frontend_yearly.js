@@ -21,6 +21,7 @@ assert.ok(fullScript.includes('drawChart(result.series, benchmark.series || [])'
 assert.ok(fullScript.includes('function drawSeriesLine'));
 assert.ok(!fs.readFileSync("public/index.html", "utf8").includes('id="min-market-cap"'));
 assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="start-year"'));
+assert.ok(fs.readFileSync("public/index.html", "utf8").includes('value="2002"'));
 assert.ok(fullScript.includes('startYear: Number($("start-year").value || 0) || null'));
 assert.ok(styles.includes(".workspace.positions-route .sidebar"));
 assert.ok(fullScript.includes('window.location.hash.startsWith("#/positions/")'));
