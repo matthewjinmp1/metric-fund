@@ -14,15 +14,17 @@ const sandbox = {
   setInterval() {},
 };
 vm.createContext(sandbox);
-vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.positionSummaryItems = positionSummaryItems; this.sortedPositionItems = sortedPositionItems; this.continuousPositionStreaks = continuousPositionStreaks; this.positionHistoryClipboardText = positionHistoryClipboardText; this.renderStockHistory = renderStockHistory; this.state = state;`, sandbox);
+vm.runInContext(`${source}\nthis.yearlyPeriodItems = yearlyPeriodItems; this.positionSummaryItems = positionSummaryItems; this.sortedPositionItems = sortedPositionItems; this.continuousPositionStreaks = continuousPositionStreaks; this.positionHistoryClipboardText = positionHistoryClipboardText; this.renderStockHistory = renderStockHistory; this.parseMoneyInput = parseMoneyInput; this.state = state;`, sandbox);
 
 assert.ok(fullScript.includes('.classList.toggle("positions-route", route === "positions" || route === "stock" || route === "stockSearch")'));
 assert.ok(fullScript.includes('drawChart(result.series, benchmark.series || [])'));
 assert.ok(fullScript.includes('function drawSeriesLine'));
 assert.ok(!fs.readFileSync("public/index.html", "utf8").includes('id="min-market-cap"'));
+assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="min-revenue" type="text"'));
 assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="start-year"'));
 assert.ok(fs.readFileSync("public/index.html", "utf8").includes('value="2002"'));
 assert.ok(fullScript.includes('startYear: Number($("start-year").value || 0) || null'));
+assert.ok(fullScript.includes('minRevenue: parseMoneyInput($("min-revenue").value)'));
 assert.ok(styles.includes(".workspace.positions-route .sidebar"));
 assert.ok(fullScript.includes('window.location.hash.startsWith("#/positions/")'));
 assert.ok(fullScript.includes('/api/stocks/${encodeURIComponent(ticker)}/history'));
@@ -30,6 +32,12 @@ assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="stock-view"
 assert.ok(fs.readFileSync("public/index.html", "utf8").includes('id="stock-search-view"'));
 assert.ok(fullScript.includes('function handleStockSearchSubmit'));
 assert.ok(fullScript.includes('renderStockHistory(data, { targetId, title: options.title })'));
+assert.strictEqual(sandbox.parseMoneyInput("1b"), 1_000_000_000);
+assert.strictEqual(sandbox.parseMoneyInput("250m"), 250_000_000);
+assert.strictEqual(sandbox.parseMoneyInput("2.5 b"), 2_500_000_000);
+assert.strictEqual(sandbox.parseMoneyInput("1,200m"), 1_200_000_000);
+assert.throws(() => sandbox.parseMoneyInput("abc"), /suffix/);
+assert.throws(() => sandbox.parseMoneyInput("-1b"), /negative/);
 
 const result = {
   startValue: 100,

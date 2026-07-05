@@ -51,6 +51,17 @@ function formatDuration(seconds) {
   return `${value.toFixed(2)}s`;
 }
 
+function parseMoneyInput(value) {
+  const text = String(value || "").trim().toLowerCase().replace(/,/g, "");
+  if (!text) return 0;
+  const match = text.match(/^([+-]?(?:\d+(?:\.\d+)?|\.\d+))\s*([kmb])?$/);
+  if (!match) throw new Error("Use a number, or suffix with m for millions or b for billions.");
+  const amount = Number(match[1]);
+  if (amount < 0) throw new Error("Min revenue cannot be negative.");
+  const multiplier = { k: 1_000, m: 1_000_000, b: 1_000_000_000 }[match[2]] || 1;
+  return amount * multiplier;
+}
+
 function loadSaved() {
   const saved = JSON.parse(localStorage.getItem("metricFundState") || "{}");
   state.customMetrics = saved.customMetrics || [];
@@ -395,7 +406,7 @@ async function runBacktest() {
       body: JSON.stringify({
         metrics: state.customMetrics,
         conditions: state.conditions,
-        minRevenue: Number($("min-revenue").value || 0),
+        minRevenue: parseMoneyInput($("min-revenue").value),
         startYear: Number($("start-year").value || 0) || null,
       }),
     });
@@ -418,7 +429,7 @@ function currentBacktestConfig() {
   return {
     metrics: state.customMetrics,
     conditions: state.conditions,
-    minRevenue: Number($("min-revenue").value || 0),
+    minRevenue: parseMoneyInput($("min-revenue").value),
     startYear: Number($("start-year").value || 0) || null,
   };
 }
