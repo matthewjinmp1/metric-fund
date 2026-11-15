@@ -2,7 +2,8 @@
 set -euo pipefail
 
 PORT="${PORT:-3015}"
-FINANCIALS_DB="${FINANCIALS_DB:-/Users/matthewjohnson/Downloads/stock_analysis/AI_stock_scorer/data/financials.db}"
+cd "$(dirname "$0")"
+FINANCIALS_DB="${FINANCIALS_DB:-$PWD/data/financials.db}"
 
 export PORT
 export FINANCIALS_DB

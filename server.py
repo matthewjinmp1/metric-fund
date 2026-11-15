@@ -17,7 +17,7 @@ PUBLIC = ROOT / "public"
 DB_PATH = Path(
     os.environ.get(
         "FINANCIALS_DB",
-        "/Users/matthewjohnson/Downloads/stock_analysis/AI_stock_scorer/data/financials.db",
+        ROOT / "data" / "financials.db",
     )
 )
 START_VALUE = 100.0

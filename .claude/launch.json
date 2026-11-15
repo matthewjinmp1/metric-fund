@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "metric-fund", "runtimeExecutable": "/bin/bash", "runtimeArgs": ["start_server.sh"], "port": 3015, "autoPort": false }
+  ]
+}

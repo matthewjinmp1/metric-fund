@@ -10,6 +10,15 @@ A local web app for building simple fundamentals-based fund backtests from a Qui
 
 Then open `http://127.0.0.1:3015`.
 
+To keep it running in the background (starts at login, restarts if it crashes; macOS LaunchAgent):
+
+```sh
+./install-service.sh            # ./install-service.sh uninstall removes it
+```
+
+Restart it with `launchctl kickstart -k gui/$(id -u)/com.matthewjinmp1.metric-fund`; the log is
+`~/Library/Logs/metric-fund.log`.
+
 The dev server auto-restarts when Python or public web files change, and the browser refreshes itself after source changes. To run without auto-reload:
 
 ```sh
@@ -19,8 +28,11 @@ AUTO_RELOAD=0 ./start_server.sh
 By default the app reads:
 
 ```text
-/Users/matthewjohnson/Downloads/stock_analysis/AI_stock_scorer/data/financials.db
+data/financials.db
 ```
+
+(not committed; a copy of `~/Downloads/stock_analysis/AI_stock_scorer/data/financials.db`. It lives
+here because macOS doesn't let background services read the Downloads folder.)
 
 Override that with:
 
