@@ -10,6 +10,9 @@ import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
+from pathlib import Path as _UiPrefsPath
+import ui_prefs
+_UI_PREFS_PATH = _UiPrefsPath(__file__).resolve().parent / 'data/ui_prefs.json'
 
 
 ROOT = Path(__file__).resolve().parent
@@ -619,6 +622,8 @@ def build_backtest(payload):
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
+        if ui_prefs.handle_get(self, _UI_PREFS_PATH):
+            return
         parsed = urlparse(self.path)
         if parsed.path == "/api/metrics":
             self.send_json(self.handle_metrics())
@@ -648,6 +653,8 @@ class Handler(BaseHTTPRequestHandler):
         self.serve_static(path)
 
     def do_POST(self):
+        if ui_prefs.handle_post(self, _UI_PREFS_PATH):
+            return
         path = urlparse(self.path).path
         try:
             length = int(self.headers.get("content-length", "0"))
